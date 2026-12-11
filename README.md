@@ -121,6 +121,8 @@ mcp2postman generate (--url URL | --stdio COMMAND | --config FILE | --from-snaps
 | `--embed-header-values` | Write `-H` values into the collection and environment (see [Secrets](#secrets)) |
 | `--include-tool GLOB` / `--exclude-tool GLOB` | Choose which tools get requests (repeatable) |
 | `--values FILE` | Argument values for each tool, which replace the generated samples |
+| `--tool-prefix PREFIX` | Call tools and prompts as `PREFIX<name>`, as a gateway that renames them publishes them. |
+| `--tool-name TOOL=NAME` | Name one tool is called by instead of the prefixed one (repeatable) |
 | `--no-negative-tests` | Do not generate the *missing required* and *wrong type* requests |
 | `--no-wrong-type-tests` | Do not generate the *wrong type* requests |
 | `--no-optional-variants` | Do not generate one request per optional attribute |

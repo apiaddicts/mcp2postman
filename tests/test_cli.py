@@ -114,3 +114,12 @@ def test_protocol_versions_option(tmp_path, json_url, capsys):
     assert len(folder["item"]) == 2
     assert main(["generate", "-q", "--url", json_url, "--protocol-versions", "none", "-o", str(out)]) == 0
     assert "91 Protocol versions" not in [f["name"] for f in json.loads(out.read_text())["item"]]
+
+
+def test_tool_prefix_and_tool_name_options(tmp_path, json_url, capsys):
+    out = tmp_path / "c.json"
+    args = ["generate", "-q", "--url", json_url, "--tool-prefix", "demo-", "--tool-name", "greet=hello", "-o", str(out)]
+    assert main(args) == 0
+    col = by_name(json.loads(out.read_text()))
+    assert json.loads(col["add - valid, all attributes"]["request"]["body"]["raw"])["params"]["name"] == "demo-add"
+    assert json.loads(col["greet - valid, all attributes"]["request"]["body"]["raw"])["params"]["name"] == "hello"

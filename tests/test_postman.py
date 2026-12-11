@@ -1,4 +1,5 @@
 import json
+from dataclasses import replace
 
 import pytest
 
@@ -246,3 +247,34 @@ def test_tool_subfolders_skip_empty_kinds():
     tools = next(f for f in col["item"] if f["name"] == "01 Tools")
     folder = next(f for f in tools["item"] if f["name"] == "tool: create_user")
     assert [f["name"] for f in folder["item"]] == ["valid"]
+
+
+def test_tool_prefix_renames_calls_and_list_checks():
+    opts = GeneratorOptions(tool_prefix="srv-", tool_values={"create_user": {"age": 42}})
+    col = build_collection(SNAPSHOT, opts)
+    items = by_name(col)
+    call = body(items["create_user - valid, all attributes"])["params"]
+    assert call["name"] == "srv-create_user" and call["arguments"]["age"] == 42
+    assert body(items["noop - valid, all attributes"])["params"]["name"] == "srv-noop"
+    assert body(items["prompts/get p - all arguments"])["params"]["name"] == "srv-p"
+    assert body(items["tools/call unknown tool -> error"])["params"]["name"] == "mcp2postman_unknown_tool"
+    tools_list = "\n".join(items["tools/list"]["event"][0]["script"]["exec"])
+    assert '"srv-create_user"' in tools_list and '"create_user"' not in tools_list
+    assert '"srv-p"' in "\n".join(items["prompts/list"]["event"][0]["script"]["exec"])
+    assert "tool: create_user" in json.dumps(col)
+    _, env = build_collection_and_environment(SNAPSHOT, replace(opts, body_variables=True), "env")
+    assert {v["key"]: v["value"] for v in env["values"]}["create_user_age"] == "42"
+
+
+def test_tool_prefix_keeps_names_that_already_have_it():
+    snapshot = replace(SNAPSHOT, tools=[{"name": "srv-noop", "inputSchema": {"type": "object"}}])
+    items = by_name(build_collection(snapshot, GeneratorOptions(tool_prefix="srv-")))
+    assert body(items["srv-noop - valid, all attributes"])["params"]["name"] == "srv-noop"
+
+
+def test_tool_names_replace_the_prefixed_name():
+    opts = GeneratorOptions(tool_prefix="srv-", tool_names={"create_user": "new-user"})
+    items = by_name(build_collection(SNAPSHOT, opts))
+    assert body(items["create_user - valid, all attributes"])["params"]["name"] == "new-user"
+    assert body(items["noop - valid, all attributes"])["params"]["name"] == "srv-noop"
+    assert '"new-user"' in "\n".join(items["tools/list"]["event"][0]["script"]["exec"])
