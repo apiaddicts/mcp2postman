@@ -47,6 +47,13 @@ def _parse_env(raw: str) -> Tuple[str, str]:
     return key, value
 
 
+def _parse_tool_name(raw: str) -> Tuple[str, str]:
+    tool, sep, name = raw.partition("=")
+    if not sep or not tool.strip() or not name.strip():
+        raise argparse.ArgumentTypeError(f"tool name must look like TOOL=NAME, got {raw!r}")
+    return tool.strip(), name.strip()
+
+
 def _add_source_args(parser: argparse.ArgumentParser, allow_snapshot: bool) -> None:
     src = parser.add_argument_group("MCP server (choose one)")
     group = src.add_mutually_exclusive_group(required=True)
@@ -148,6 +155,24 @@ def build_parser() -> argparse.ArgumentParser:
         "--values",
         metavar="FILE",
         help='JSON file with argument values per tool: {"tool": {"arg": value}}',
+    )
+    sel.add_argument(
+        "--tool-prefix",
+        default="",
+        metavar="PREFIX",
+        help="prefix of the tool and prompt names the requests call and tools/list and prompts/list "
+        "expect, for a gateway that publishes them renamed (LiteLLM: '<server>-'). Names that already "
+        "start with it are kept; folders, --values, --include-tool/--exclude-tool and the environment "
+        "variables use the server's own names",
+    )
+    sel.add_argument(
+        "--tool-name",
+        dest="tool_names",
+        action="append",
+        type=_parse_tool_name,
+        default=[],
+        metavar="TOOL=NAME",
+        help="name a tool is called by instead of the prefixed one (repeatable), e.g. a gateway display name",
     )
     sel.add_argument("--no-negative-tests", action="store_true", help="skip 'missing required' and 'wrong type' requests")
     sel.add_argument("--no-wrong-type-tests", action="store_true", help="skip 'wrong type' requests")
@@ -275,6 +300,8 @@ def cmd_generate(args: argparse.Namespace) -> int:
         include_prompts=not args.no_prompts,
         teardown=not args.no_teardown,
         body_variables=args.body_variables,
+        tool_prefix=args.tool_prefix,
+        tool_names=dict(args.tool_names),
     )
     collection, environment = build_collection_and_environment(
         snapshot, options, f"{snapshot.server_name} (MCP)"

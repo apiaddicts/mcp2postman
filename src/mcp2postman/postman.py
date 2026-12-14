@@ -52,6 +52,8 @@ class GeneratorOptions:
     #: Move tool / prompt argument values out of the request bodies into
     #: ``{{tool_arg}}`` environment variables.
     body_variables: bool = False
+    tool_prefix: str = ""
+    tool_names: Dict[str, str] = field(default_factory=dict)
 
 
 class BodyVar:
@@ -197,6 +199,17 @@ class CollectionBuilder:
             folder["description"] = description
         return folder
 
+    def _prefixed(self, name: Any) -> Any:
+        """Name a prompt is called by (``tool_prefix`` + its name)."""
+        prefix = self.options.tool_prefix
+        if not prefix or not isinstance(name, str) or name.startswith(prefix):
+            return name
+        return prefix + name
+
+    def _tool_name(self, name: Any) -> Any:
+        """Name a tool is called by: its entry in ``tool_names``, otherwise the prefixed name."""
+        return self.options.tool_names.get(name) or self._prefixed(name)
+
     def _tool_selected(self, name: str) -> bool:
         inc = self.options.include_tools
         exc = self.options.exclude_tools
@@ -250,7 +263,7 @@ class CollectionBuilder:
             return None
         selected = [t for t in snap.tools if self._tool_selected(str(t.get("name", "")))]
         expected = [
-            {"name": t.get("name"), "inputSchema": t.get("inputSchema")} for t in snap.tools
+            {"name": self._tool_name(t.get("name")), "inputSchema": t.get("inputSchema")} for t in snap.tools
         ]
         list_item = self._request(
             "tools/list",
@@ -309,7 +322,7 @@ class CollectionBuilder:
             return self._request(
                 f"{name} - {label}",
                 "tools/call",
-                {"name": name, "arguments": self._vars(arguments, [name], literal)},
+                {"name": self._tool_name(name), "arguments": self._vars(arguments, [name], literal)},
                 tests,
                 doc,
             )
@@ -476,13 +489,14 @@ class CollectionBuilder:
                     "ListPromptsResult",
                     "prompts",
                     "name",
-                    [{"name": p.get("name"), "arguments": p.get("arguments") or []} for p in snap.prompts],
+                    [{"name": self._prefixed(p.get("name")), "arguments": p.get("arguments") or []} for p in snap.prompts],
                     "arguments",
                 ),
             )
         ]
         for prompt in snap.prompts:
             pname = prompt.get("name")
+            called = self._prefixed(pname)
             arguments = [a for a in prompt.get("arguments") or [] if isinstance(a, dict) and a.get("name")]
             required = [a["name"] for a in arguments if a.get("required")]
             optional = [a["name"] for a in arguments if not a.get("required")]
@@ -493,7 +507,7 @@ class CollectionBuilder:
                 self._request(
                     f"prompts/get {pname} - all arguments",
                     "prompts/get",
-                    {"name": pname, "arguments": self._vars(all_args, pv)},
+                    {"name": called, "arguments": self._vars(all_args, pv)},
                     ok,
                     str(prompt.get("description") or ""),
                 )
@@ -503,7 +517,7 @@ class CollectionBuilder:
                     self._request(
                         f"prompts/get {pname} - required arguments only",
                         "prompts/get",
-                        {"name": pname, "arguments": self._vars({a: all_args[a] for a in required}, pv)},
+                        {"name": called, "arguments": self._vars({a: all_args[a] for a in required}, pv)},
                         ok,
                     )
                 )
@@ -513,7 +527,7 @@ class CollectionBuilder:
                         self._request(
                             f"prompts/get {pname} - missing required '{arg}' -> error",
                             "prompts/get",
-                            {"name": pname, "arguments": self._vars({k: v for k, v in all_args.items() if k != arg}, pv)},
+                            {"name": called, "arguments": self._vars({k: v for k, v in all_args.items() if k != arg}, pv)},
                             scripts.rejection_tests(
                                 f"missing required argument '{arg}'",
                                 ms.GET_PROMPT_RESULT,

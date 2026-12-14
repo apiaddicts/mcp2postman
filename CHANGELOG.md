@@ -1,5 +1,17 @@
 # Changelog
 
+## 1.1.0 - 2026-12-14
+
+### Added
+- `--tool-prefix PREFIX`: the requests call tools and prompts as
+  `PREFIX<name>` and the `tools/list` and `prompts/list` checks expect those
+  names, for servers published behind a gateway that renames them, such as
+  LiteLLM (`<server>-<tool>`). Names that already start with the prefix are
+  kept. Folders, `--values`, `--include-tool`/`--exclude-tool` and the
+  environment variables keep the server's own names.
+- `--tool-name TOOL=NAME` (repeatable): the name one tool is called by instead
+  of the prefixed one, for example a LiteLLM display name.
+
 ## 1.0.0 - 2026-11-11
 
 First release published on PyPI: `pip install mcp2postman`.
